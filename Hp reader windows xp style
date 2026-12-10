@@ -1,0 +1,371 @@
+
+-- A-CHASSIS UNIVERSAL HP / TORQUE READER
+-- WINDOWS XP EDITION
+-- F9 > Client
+
+local Players = game:GetService("Players")
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+-- CONFIGURATION
+local TORQUE_TO_NM = 0.0784 * 19.333
+local NM_TO_HP = 745.7
+
+-- CLEANUP
+local old = playerGui:FindFirstChild("TorqueReader")
+if old then old:Destroy() end
+
+-- COLORS - WINDOWS XP
+local C = {
+    Blue = Color3.fromRGB(0, 84, 227),
+    BlueDark = Color3.fromRGB(0, 53, 145),
+    BlueLight = Color3.fromRGB(60, 130, 245),
+    Background = Color3.fromRGB(236, 233, 216),
+    White = Color3.fromRGB(255, 255, 255),
+    Gray = Color3.fromRGB(212, 208, 200),
+    GrayDark = Color3.fromRGB(128, 128, 128),
+    Text = Color3.fromRGB(0, 0, 0),
+    HP = Color3.fromRGB(0, 84, 180),
+}
+
+-- GUI
+local gui = Instance.new("ScreenGui")
+gui.Name = "TorqueReader"
+gui.ResetOnSpawn = false
+gui.Enabled = false
+gui.DisplayOrder = 999999
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Global
+gui.Parent = playerGui
+
+-- MAIN WINDOW
+local main = Instance.new("Frame")
+main.Name = "XPWindow"
+main.Size = UDim2.fromOffset(360, 218)
+main.Position = UDim2.new(0.5, -180, 1, -238)
+main.BackgroundColor3 = C.Background
+main.BorderColor3 = C.GrayDark
+main.BorderSizePixel = 1
+main.Parent = gui
+
+-- TITLE BAR
+local titleBar = Instance.new("Frame")
+titleBar.Name = "TitleBar"
+titleBar.Size = UDim2.new(1, -2, 0, 26)
+titleBar.Position = UDim2.fromOffset(1, 1)
+titleBar.BackgroundColor3 = C.Blue
+titleBar.BorderSizePixel = 0
+titleBar.Parent = main
+
+local gradient = Instance.new("UIGradient")
+gradient.Rotation = 90
+gradient.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, C.BlueLight),
+    ColorSequenceKeypoint.new(1, C.BlueDark),
+})
+gradient.Parent = titleBar
+
+-- TITLE ICON
+local icon = Instance.new("TextLabel")
+icon.Size = UDim2.fromOffset(19, 20)
+icon.Position = UDim2.fromOffset(5, 3)
+icon.BackgroundTransparency = 1
+icon.Text = "▣"
+icon.TextColor3 = C.White
+icon.Font = Enum.Font.ArialBold
+icon.TextSize = 15
+icon.Parent = titleBar
+
+-- TITLE TEXT
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -30, 1, 0)
+title.Position = UDim2.fromOffset(27, 0)
+title.BackgroundTransparency = 1
+title.Text = "A-CHASSIS - Engine Monitor"
+title.TextColor3 = C.White
+title.Font = Enum.Font.ArialBold
+title.TextSize = 14
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = titleBar
+
+-- LABEL HELPER
+local function label(parent, name, text, pos, size, fontSize, color, bold)
+    local l = Instance.new("TextLabel")
+    l.Name = name
+    l.BackgroundTransparency = 1
+    l.Position = pos
+    l.Size = size
+    l.Text = text
+    l.TextColor3 = color
+    l.Font = bold and Enum.Font.ArialBold or Enum.Font.Arial
+    l.TextSize = fontSize
+    l.TextXAlignment = Enum.TextXAlignment.Left
+    l.Parent = parent
+    return l
+end
+
+-- CURRENT PERFORMANCE PANEL
+local performance = Instance.new("Frame")
+performance.Name = "PerformancePanel"
+performance.Position = UDim2.fromOffset(8, 34)
+performance.Size = UDim2.fromOffset(344, 82)
+performance.BackgroundColor3 = C.White
+performance.BorderColor3 = C.GrayDark
+performance.BorderSizePixel = 1
+performance.Parent = main
+
+-- HP
+local hpLabel = label(
+    performance,
+    "HP",
+    "0 HP",
+    UDim2.fromOffset(10, 5),
+    UDim2.fromOffset(155, 37),
+    27,
+    C.HP,
+    true
+)
+
+-- TORQUE
+local tqLabel = label(
+    performance,
+    "Torque",
+    "0 TQ",
+    UDim2.fromOffset(178, 7),
+    UDim2.fromOffset(155, 35),
+    24,
+    C.Text,
+    true
+)
+
+-- MAX VALUES
+local maxHPLabel = label(
+    performance,
+    "MaxHP",
+    "MAX: 0 HP",
+    UDim2.fromOffset(11, 51),
+    UDim2.fromOffset(150, 20),
+    12,
+    C.GrayDark,
+    true
+)
+
+local maxTQLabel = label(
+    performance,
+    "MaxTQ",
+    "MAX: 0 TQ",
+    UDim2.fromOffset(178, 51),
+    UDim2.fromOffset(150, 20),
+    12,
+    C.GrayDark,
+    true
+)
+
+-- WHEEL PANEL
+local wheelPanel = Instance.new("Frame")
+wheelPanel.Name = "WheelPanel"
+wheelPanel.Position = UDim2.fromOffset(8, 123)
+wheelPanel.Size = UDim2.fromOffset(344, 78)
+wheelPanel.BackgroundColor3 = C.White
+wheelPanel.BorderColor3 = C.GrayDark
+wheelPanel.BorderSizePixel = 1
+wheelPanel.Parent = main
+
+label(
+    wheelPanel,
+    "WheelTitle",
+    "WHEEL TORQUE",
+    UDim2.fromOffset(9, 3),
+    UDim2.fromOffset(150, 17),
+    11,
+    C.GrayDark,
+    true
+)
+
+-- WHEEL LABELS
+local wheelLabels = {}
+
+local positions = {
+    FL = UDim2.fromOffset(12, 24),
+    FR = UDim2.fromOffset(180, 24),
+    RL = UDim2.fromOffset(12, 48),
+    RR = UDim2.fromOffset(180, 48)
+}
+
+for name, pos in pairs(positions) do
+    wheelLabels[name] = label(
+        wheelPanel,
+        name,
+        name .. ": ---",
+        pos,
+        UDim2.fromOffset(150, 19),
+        13,
+        C.Text,
+        false
+    )
+end
+
+-- VEHICLE DETECTION
+
+local currentCar
+local currentWheels = {}
+
+local maxHP = 0
+local maxTQ = 0
+
+local function findCar(seat)
+    local obj = seat
+
+    while obj and obj ~= workspace do
+        if obj:IsA("Model") then
+            local wheels = obj:FindFirstChild("Wheels")
+
+            if wheels and wheels:FindFirstChild("FL")
+                and wheels:FindFirstChild("FR")
+                and wheels:FindFirstChild("RL")
+                and wheels:FindFirstChild("RR") then
+
+                return obj, wheels
+            end
+        end
+
+        obj = obj.Parent
+    end
+
+    return nil
+end
+
+local function findAV(wheel)
+    for _, obj in ipairs(wheel:GetDescendants()) do
+        if obj.Name == "#AV"
+            and obj:IsA("HingeConstraint") then
+            return obj
+        end
+    end
+
+    return nil
+end
+
+-- REAL WHEEL ANGULAR VELOCITY
+
+local function getWheelSpeed(motor)
+    local a0 = motor.Attachment0
+    local a1 = motor.Attachment1
+
+    if not a0 or not a1 then
+        return 0
+    end
+
+    local axis = a0.WorldAxis
+
+    local p0 = a0.Parent
+    local p1 = a1.Parent
+
+    local speed = 0
+
+    if p0:IsA("BasePart") then
+        speed = math.max(
+            speed,
+            math.abs(p0.AssemblyAngularVelocity:Dot(axis))
+        )
+    end
+
+    if p1:IsA("BasePart") then
+        speed = math.max(
+            speed,
+            math.abs(p1.AssemblyAngularVelocity:Dot(axis))
+        )
+    end
+
+    return speed
+end
+
+-- UPDATE LOOP
+
+task.spawn(function()
+    while true do
+        task.wait(0.05)
+
+        local character = player.Character
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        local seat = humanoid and humanoid.SeatPart
+
+        if not seat then
+            currentCar = nil
+            currentWheels = {}
+            gui.Enabled = false
+            continue
+        end
+
+        if not currentCar or not seat:IsDescendantOf(currentCar) then
+            currentCar = nil
+            currentWheels = {}
+
+            local car, wheels = findCar(seat)
+
+            if car then
+                currentCar = car
+
+                for _, name in ipairs({"FL", "FR", "RL", "RR"}) do
+                    currentWheels[name] = findAV(wheels[name])
+                end
+
+                maxHP = 0
+                maxTQ = 0
+
+                print("[HP READER] Vehicle:", car.Name)
+            end
+        end
+
+        if currentCar then
+            gui.Enabled = true
+
+            local totalTorque = 0
+            local totalPower = 0
+            local activeWheels = 0
+
+            for _, name in ipairs({"FL", "FR", "RL", "RR"}) do
+                local motor = currentWheels[name]
+
+                if motor and motor.Parent then
+                    local torque = motor.MotorMaxTorque
+                    local omega = getWheelSpeed(motor)
+
+                    wheelLabels[name].Text =
+                        name .. ": " .. string.format("%.2f", torque)
+
+                    if torque > 0 then
+                        activeWheels += 1
+                        totalTorque += torque
+
+                        -- Estimated mechanical power
+                        totalPower += torque * omega
+                    end
+                else
+                    wheelLabels[name].Text = name .. ": N/A"
+                end
+            end
+
+            local averageTorque = 0
+
+            if activeWheels > 0 then
+                averageTorque = totalTorque / activeWheels
+            end
+
+            local hp = totalPower * TORQUE_TO_NM / NM_TO_HP
+
+            hp = math.floor(hp + 0.5)
+            averageTorque = math.floor(averageTorque + 0.5)
+
+            maxHP = math.max(maxHP, hp)
+            maxTQ = math.max(maxTQ, averageTorque)
+
+            hpLabel.Text = hp .. " HP"
+            tqLabel.Text = averageTorque .. " TQ"
+
+            maxHPLabel.Text = "MAX: " .. maxHP .. " HP"
+            maxTQLabel.Text = "MAX: " .. maxTQ .. " TQ"
+        end
+    end
+end)
+
+print("[HP READER] Windows XP Edition Ready!")
