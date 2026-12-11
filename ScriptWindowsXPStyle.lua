@@ -420,6 +420,45 @@ tpButton.Activated:Connect(function()	tpIndex += 1
 end)
 
 ----------------------------------------------------
+-- BOUTON CAR SHOP 2
+----------------------------------------------------
+local carShopButton = makeClassicButton(
+	content,
+	"Car Shop : Ouvrir / Fermer",
+	UDim2.new(1, -20, 0, 30),
+	UDim2.fromOffset(10, 258)
+)
+carShopButton.Font = Enum.Font.ArialBold
+
+carShopButton.Activated:Connect(function()
+	local carShop = playerGui:FindFirstChild("CarShop2")
+
+	if not carShop then
+		warn("[Windows XP Boost] CarShop2 introuvable dans PlayerGui.")
+		carShopButton.Text = "CarShop2 introuvable !"
+		return
+	end
+
+	if carShop:IsA("ScreenGui") then
+		carShop.Enabled = not carShop.Enabled
+	elseif carShop:IsA("GuiObject") then
+		carShop.Visible = not carShop.Visible
+	else
+		warn("[Windows XP Boost] CarShop2 n'est pas un ScreenGui ou GuiObject.")
+		return
+	end
+
+	local isOpen
+	if carShop:IsA("ScreenGui") then
+		isOpen = carShop.Enabled
+	else
+		isOpen = carShop.Visible
+	end
+
+	carShopButton.Text = isOpen and "Car Shop : Fermer" or "Car Shop : Ouvrir"
+end)
+
+----------------------------------------------------
 -- FENÊTRE SECONDAIRE : POSITION
 ----------------------------------------------------
 local posFrame, posTopBar = makeXPWindow(
